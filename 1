@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClassLink+ | کلاس و آزمون آنلاین</title>
+    <style>
+        body {
+            font-family: IRANSans, Tahoma, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+            line-height: 1.6;
+        }
+
+        header {
+            text-align: center;
+            padding: 20px 0;
+            background: #4285F4;
+            color: white;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+
+        .meet-section, .exam-section, #examBuilder, #examPlayer {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            margin: 25px 0;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+        }
+
+        h2 {
+            color: #333;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        input, button, label {
+            margin: 10px 0;
+            padding: 10px;
+            font-size: 16px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+        }
+
+        input[type="text"], input[type="number"] {
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        button {
+            background: #4285F4;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #3367D6;
+        }
+
+        .tip {
+            color: #666;
+            font-size: 0.9em;
+            background: #e3f2fd;
+            padding: 10px;
+            border-radius: 6px;
+        }
+
+        .question, .exam-question {
+            padding: 20px;
+            background: #fafafa;
+            margin: 15px 0;
+            border-radius: 8px;
+            border: 1px dashed #ccc;
+        }
+
+        .options label {
+            display: block;
+            margin: 5px 0;
+        }
+
+        #timer {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #d32f2f;
+        }
+
+        hr {
+            border: 0;
+            border-top: 1px solid #eee;
+            margin: 20px 0;
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 10px; }
+            .meet-section, .exam-section, #examBuilder, #examPlayer {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🎓 ClassLink+</h1>
+        <p>راهی آسان برای ورود به کلاس و برگزاری آزمون آنلاین</p>
+    </header>
+
+    <!-- بخش Google Meet -->
+    <div class="meet-section">
+        <h2>🔗 وصل شوید به کلاس Google Meet</h2>
+        <input type="text" id="meetCode" placeholder="کد یا لینک Google Meet را وارد کنید (مثال: abc-defg-hij یا لینک کامل)">
+        <button onclick="joinMeet()">ورود به کلاس</button>
+        <p class="tip">💡 نکته: می‌توانید کد کوتاه (مثل abc-defg-hij) یا لینک کامل (مثل https://meet.google.com/abc-defg-hij) را وارد کنید.</p>
+    </div>
+
+    <!-- بخش ساخت آزمون -->
+    <div class="exam-section">
+        <h2>📝 ساخت آزمون جدید</h2>
+        <label>عنوان آزمون:
+            <input type="text" id="examTitle" placeholder="مثال: آزمون علوم پایه هفتم">
+        </label>
+        <label>زمان آزمون (دقیقه):
+            <input type="number" id="examTime" min="1" value="10">
+        </label>
+        <button onclick="startExamBuilder()">ساخت آزمون</button>
+    </div>
+
+    <!-- بخش سازنده سوالات (مخفی در ابتدا) -->
+    <div id="examBuilder" style="display:none;">
+        <h2>✏️ سوالات آزمون (<span id="questionCount">0</span> سوال)</h2>
+        <div id="questionsContainer"></div>
+        <button onclick="addQuestion()">➕ افزودن سوال جدید</button>
+        <button onclick="saveExam()">✅ ذخیره و شروع آزمون</button>
+    </div>
+
+    <!-- بخش اجرای آزمون (مخفی در ابتدا) -->
+    <div id="examPlayer" style="display:none;">
+        <h2 id="examPlayerTitle">آزمون: ...</h2>
+        <div><strong>⏳ زمان باقی‌مانده:</strong> <span id="timer">00:00</span></div>
+        <div id="examQuestions"></div>
+        <button onclick="submitExam()">ارسال پاسخ‌ها و دریافت نمره</button>
+    </div>
+
+    <script>
+        // ============= Google Meet =============
+        function joinMeet() {
+            let code = document.getElementById("meetCode").value.trim();
+            if (!code) {
+                alert("لطفاً کد یا لینک Google Meet را وارد کنید.");
+                return;
+            }
+
+            let url = code.startsWith("http") ? code : `https://meet.google.com/${code}`;
+            window.open(url, '_blank');
+        }
+
+        // ============= ساخت آزمون =============
+        function startExamBuilder() {
+            document.querySelector('.exam-section').style.display = 'none';
+            document.getElementById('examBuilder').style.display = 'block';
+        }
+
+        let questionIndex = 0;
+
+        function addQuestion() {
+            questionIndex++;
+            const container = document.getElementById("questionsContainer");
+
+            const qDiv = document.createElement("div");
+            qDiv.className = "question";
+            qDiv.innerHTML = `
+                <h4>سوال ${questionIndex}</h4>
+                <input type="text" placeholder="متن سوال را وارد کنید" class="q-text" required>
+                <div class="options">
+                    <label><input type="radio" name="correct${questionIndex}" value="0"> الف) <input type="text" placeholder="گزینه الف" class="opt0" required></label><br>
+                    <label><input type="radio" name="correct${questionIndex}" value="1"> ب) <input type="text" placeholder="گزینه ب" class="opt1" required></label><br>
+                    <label><input type="radio" name="correct${questionIndex}" value="2"> ج) <input type="text" placeholder="گزینه ج" class="opt2" required></label><br>
+                    <label><input type="radio" name="correct${questionIndex}" value="3"> د) <input type="text" placeholder="گزینه د" class="opt3" required></label><br>
+                </div>
+                <button type="button" onclick="this.parentElement.remove(); updateQuestionCount()">❌ حذف سوال</button>
+                <hr>
+            `;
+            container.appendChild(qDiv);
+            updateQuestionCount();
+        }
+
+        function updateQuestionCount() {
+            document.getElementById("questionCount").innerText = document.querySelectorAll(".question").length;
+        }
+
+        let examTimer;
+
+        function startTimer(duration, display) {
+            let timer = duration, minutes, seconds;
+            examTimer = setInterval(function () {
+                minutes = parseInt(timer / 60, 10);
+                seconds = parseInt(timer % 60, 10);
+
+                minutes = minutes < 10 ? "0" + minutes : minutes;
+                seconds = seconds < 10 ? "0" + seconds : seconds;
+
+                display.textContent = minutes + ":" + seconds;
+
+                if (--timer < 0) {
+                    clearInterval(examTimer);
+                    alert("⏰ زمان آزمون به پایان رسید!");
+                    submitExam();
+                }
+            }, 1000);
+        }
+
+        function saveExam() {
+            const title = document.getElementById("examTitle").value.trim();
+            const time = parseInt(document.getElementById("examTime").value) * 60; // تبدیل به ثانیه
+
+            if (!title) {
+                alert("لطفاً عنوان آزمون را وارد کنید.");
+                return;
+            }
+
+            const questions = [];
+            let hasError = false;
+
+            document.querySelectorAll(".question").forEach(q => {
+                const text = q.querySelector(".q-text").value.trim();
+                const options = [
+                    q.querySelector(".opt0").value.trim(),
+                    q.querySelector(".opt1").value.trim(),
+                    q.querySelector(".opt2").value.trim(),
+                    q.querySelector(".opt3").value.trim()
+                ];
+                const correctRadio = q.querySelector("input[type=radio]:checked");
+                const correct = correctRadio ? parseInt(correctRadio.value) : null;
+
+                if (!text || options.some(o => !o) || correct === null) {
+                    alert("لطفاً تمام فیلدهای سوال را کامل و صحیح پر کنید.");
+                    hasError = true;
+                    return;
+                }
+
+                questions.push({ text, options, correct });
+            });
+
+            if (hasError) return;
+
+            if (questions.length === 0) {
+                alert("حداقل یک سوال اضافه کنید.");
+                return;
+            }
+
+            // ذخیره در localStorage
+            localStorage.setItem("currentExam", JSON.stringify({ title, time, questions }));
+
+            // نمایش آزمون
+            loadExamForStudent();
+        }
+
+        function loadExamForStudent() {
+            const exam = JSON.parse(localStorage.getItem("currentExam"));
+            if (!exam) return;
+
+            document.getElementById("examPlayerTitle").innerText = `آزمون: ${exam.title}`;
+            document.getElementById("examBuilder").style.display = "none";
+            document.getElementById("examPlayer").style.display = "block";
+
+            const qContainer = document.getElementById("examQuestions");
+            qContainer.innerHTML = "";
+
+            exam.questions.forEach((q, i) => {
+                const qDiv = document.createElement("div");
+                qDiv.className = "exam-question";
+                qDiv.innerHTML = `
+                    <h4>سوال ${i+1}: ${q.text}</h4>
+                    <label><input type="radio" name="ans${i}" value="0"> ${q.options[0]}</label><br>
+                    <label><input type="radio" name="ans${i}" value="1"> ${q.options[1]}</label><br>
+                    <label><input type="radio" name="ans${i}" value="2"> ${q.options[2]}</label><br>
+                    <label><input type="radio" name="ans${i}" value="3"> ${q.options[3]}</label><br>
+                `;
+                qContainer.appendChild(qDiv);
+            });
+
+            // شروع تایمر
+            const display = document.getElementById("timer");
+            startTimer(exam.time, display);
+        }
+
+        function submitExam() {
+            clearInterval(examTimer);
+
+            const exam = JSON.parse(localStorage.getItem("currentExam"));
+            if (!exam) {
+                alert("خطا: آزمون یافت نشد.");
+                return;
+            }
+
+            let correctAnswers = 0;
+
+            exam.questions.forEach((q, i) => {
+                const selected = document.querySelector(`input[name="ans${i}"]:checked`);
+                if (selected && parseInt(selected.value) === q.correct) {
+                    correctAnswers++;
+                }
+            });
+
+            const total = exam.questions.length;
+            const score = Math.round((correctAnswers / total) * 100);
+
+            alert(`✅ آزمون شما به پایان رسید!\n\nامتیاز شما: ${correctAnswers} از ${total}\nدرصد: %${score}`);
+
+            // ریست و بازگشت به صفحه اول
+            localStorage.removeItem("currentExam");
+            location.reload();
+        }
+    </script>
+
+</body>
+</html>
